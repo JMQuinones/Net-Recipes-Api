@@ -1,6 +1,6 @@
 @RecipesApi_HostAddress = http://localhost:5212
 
-GET {{RecipesApi_HostAddress}}/weatherforecast/
+GET {{RecipesApi_HostAddress}}/api/recipes/hello
 Accept: application/json
 
 ###

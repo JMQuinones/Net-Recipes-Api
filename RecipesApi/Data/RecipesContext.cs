@@ -10,9 +10,9 @@ namespace RecipesApi.Data
         {
         }
 
-        DbSet<Recipe> Recipes { get; set; }
-        DbSet<Author> Authors{ get; set; }
-        DbSet<RecipeImage> RecipeImages { get; set; }
+        public DbSet<Recipe> Recipes { get; set; }
+        public DbSet<Author> Authors{ get; set; }
+        public DbSet<RecipeImage> RecipeImages { get; set; }
 
         public override int SaveChanges()
         {
