@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using RecipesApi.Models.Dtos;
 using RecipesApi.Models.Entities;
+using RecipesApi.Models.Response;
 using RecipesApi.Services;
 
 namespace RecipesApi.Controllers
@@ -17,7 +18,7 @@ namespace RecipesApi.Controllers
             _authorService = authorService;
         }
         [HttpGet]
-        public async Task<IEnumerable<Author>> GetAllAsync()
+        public async Task<IEnumerable<AuthorResponse>> GetAllAsync()
         {
             return await _authorService.GetAllAsync();
         }
@@ -25,7 +26,6 @@ namespace RecipesApi.Controllers
         public async Task<IActionResult> GetByIdAsync(Guid id)
         {
             var author = await _authorService.GetByIdAsync(id);
-
             return author is null ? NotFound() : Ok(author);
         }
         

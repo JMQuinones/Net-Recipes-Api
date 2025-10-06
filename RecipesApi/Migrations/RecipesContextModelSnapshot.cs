@@ -122,6 +122,9 @@ namespace RecipesApi.Migrations
                     b.Property<Guid>("RecipeId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("RecipeImageId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -131,6 +134,8 @@ namespace RecipesApi.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("RecipeId");
+
+                    b.HasIndex("RecipeImageId");
 
                     b.ToTable("RecipeImages");
                 });
@@ -154,6 +159,10 @@ namespace RecipesApi.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RecipesApi.Models.Entities.RecipeImage", null)
+                        .WithMany("Images")
+                        .HasForeignKey("RecipeImageId");
+
                     b.Navigation("Recipe");
                 });
 
@@ -163,6 +172,11 @@ namespace RecipesApi.Migrations
                 });
 
             modelBuilder.Entity("RecipesApi.Models.Entities.Recipe", b =>
+                {
+                    b.Navigation("Images");
+                });
+
+            modelBuilder.Entity("RecipesApi.Models.Entities.RecipeImage", b =>
                 {
                     b.Navigation("Images");
                 });

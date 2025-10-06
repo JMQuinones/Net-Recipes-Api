@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Client;
 using RecipesApi.Models.Dtos;
 using RecipesApi.Models.Entities;
+using RecipesApi.Models.Response;
 using RecipesApi.Services;
 using RecipesApi.Utilities;
 
@@ -20,12 +21,19 @@ namespace RecipesApi.Controllers
         }
 
         [HttpGet]
-        public async Task<IEnumerable<Recipe>> GetAllAsync()
+        public async Task<IEnumerable<RecipeResponse>> GetAllAsync()
         {
             return await this._recipeService.GetAllAsync();
         }
 
-        
+        [HttpGet("{id:Guid}")]
+        public async Task<IActionResult> GetByIdAsync(Guid id)
+        {
+            var author = await this._recipeService.GetByIdAsync(id);
+            return author is not null ? Ok(author) : NotFound();
+        }
+
+
 
         [HttpPost]
         [Consumes("multipart/form-data")]
@@ -37,9 +45,8 @@ namespace RecipesApi.Controllers
             if (images == null || images.Count == 0)
                 return BadRequest("At least one image is required.");
 
-            await _recipeService.CreateRecipeAsync(request, images);
-            //var result = await _service.UploadFilesAsync(Request.Body, Request.ContentType!);
-            return Ok();
+            var result = await _recipeService.CreateRecipeAsync(request, images);
+            return Ok(result);
         }
 
         

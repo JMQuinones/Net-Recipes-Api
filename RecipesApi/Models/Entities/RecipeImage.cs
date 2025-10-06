@@ -9,6 +9,6 @@ namespace RecipesApi.Models.Entities
         public Guid RecipeId { get; set; }
         [ForeignKey("RecipeId")]
         public Recipe Recipe { get; set; }
-        //public virtual ICollection<Recipe> Recipes { get; set; }      
+        public virtual ICollection<RecipeImage> Images { get; set; }
     }
 }

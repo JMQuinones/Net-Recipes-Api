@@ -12,7 +12,6 @@ namespace RecipesApi.Models.Entities
         [Required]
         public required string About { get; set; }
         public string? PhotoUrl { get; set; }
-
         public virtual ICollection<Recipe> Recipes { get; set; }
 
     }
