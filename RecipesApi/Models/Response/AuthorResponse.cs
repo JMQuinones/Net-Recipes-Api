@@ -4,6 +4,7 @@ namespace RecipesApi.Models.Response
 {
     public class AuthorResponse
     {
+        public Guid Id { get; set; }
         public required string Name { get; set; }
         public required string About { get; set; }
         public string? PhotoUrl { get; set; }

@@ -1,13 +1,13 @@
-﻿using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.WebUtilities;
+﻿using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Net.Http.Headers;
+using Microsoft.IdentityModel.Tokens;
 using RecipesApi.Data;
 using RecipesApi.Models.Dtos;
 using RecipesApi.Models.Entities;
 using RecipesApi.Models.Response;
 using RecipesApi.Utilities;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace RecipesApi.Services
 {
@@ -85,50 +85,74 @@ namespace RecipesApi.Services
                     //uploadedFiles.Add(await _fileStorageService.SaveFileAsync(image, UploadDirectory));
                 }
             }
-            /*foreach (var file in uploadedFiles)
-            {
-                RecipeImage imageRecipe = new()
-                {
-                    Url = file
-                };
-                _context.RecipeImages.Add(imageRecipe);
-            }*/
+            RecipeResponse res = Mappers.MapRecipeToDto(newRecipe);
             await _context.SaveChangesAsync();
-            return Mappers.MapRecipeToDto(newRecipe);
+            return res;
         }
 
         public async Task<bool> ApproveRecipeAsync(Guid id)
         {
-            var recipe = await _context.Recipes.FindAsync(id) ?? throw new BadHttpRequestException("Recipe not found");
+            var recipe = await _context.Recipes.FindAsync(id);
+            if (recipe is null)
+                return false;
             recipe.IsApproved = true;
             await _context.SaveChangesAsync();
             return true;
         }
 
-        public Task<bool> UpdateAsync(Guid id, UpdateRecipeDto recipe, IFormFile? image)
+        public async Task<bool> UpdateAsync(Guid id, UpdateRecipeDto recipe, List<IFormFile> images)
         {
-            throw new NotImplementedException();
-        }
+            var existingRecipe = await _context.Recipes
+                .Include(r => r.Images)
+                .FirstOrDefaultAsync(x => x.Id == id);
 
-        public Task<bool> DeleteAsync(Guid id)
-        {
-            throw new NotImplementedException();
-        }
-
-        /*private static RecipeResponse MapToDto(Recipe r)
-        {
-            return new RecipeResponse
+            if (existingRecipe is null)
+                return false;
+            if (!images.IsNullOrEmpty() /*&& !existingRecipe.Images.IsNullOrEmpty()*/)
             {
-                Id = r.Id,
-                Title = r.Title,
-                Description = r.Description,
-                Ingredients = r.Ingredients,
-                IsApproved = r.IsApproved,
-                PrepTime = r.PrepTime,
-                AuthorName = r.Author.Name,
-                AuthorId = r.Author.Id,
-                ImageUrls = r.Images.Select(i => i.Url!).ToList()
-            };
-        }*/
+                /* TODO Delete existing images
+                foreach (RecipeImage existingImage in existingRecipe.Images)
+                {
+                    _fileStorageService.DeleteFile(existingImage.Url!);
+
+                }*/
+                foreach (IFormFile newImage in images)
+                {
+                    var url = await _fileStorageService.SaveFileAsync(newImage, UploadDirectory);
+                    RecipeImage imageRecipe = new()
+                    {
+                        Url = url,
+                        RecipeId = id
+                    };
+                    _context.RecipeImages.Add(imageRecipe);
+                }
+
+            }
+            existingRecipe.Title = recipe.Title.IsNullOrEmpty() ? existingRecipe.Title : recipe.Title!;
+            existingRecipe.Description = recipe.Description.IsNullOrEmpty() ? existingRecipe.Description : recipe.Description!;
+            existingRecipe.Ingredients = recipe.Ingredients.IsNullOrEmpty() ? existingRecipe.Ingredients : recipe.Title!;
+            existingRecipe.Servigs = recipe.Servigs is null ? existingRecipe.Servigs : recipe.Servigs!;
+            existingRecipe.PrepTime = recipe.PrepTime.IsNullOrEmpty() ? existingRecipe.PrepTime : recipe.PrepTime!;
+            existingRecipe.AuthorId = (Guid)(recipe.AuthorId is null ? existingRecipe.AuthorId : recipe.AuthorId!);
+            existingRecipe.SkillLevel = (SkillLevel)(recipe.SkillLevel is null ? existingRecipe.SkillLevel : recipe.SkillLevel);
+            existingRecipe.Type = (Models.Entities.Type)(recipe.Type is null ? existingRecipe.Type : recipe.Type!);
+
+            await _context.SaveChangesAsync();
+            return true;
+
+
+        }
+
+        public async Task<bool> DeleteAsync(Guid id)
+        {
+            Recipe? existingRecipe = await _context.Recipes.FindAsync(id);
+            if (existingRecipe is not null) { 
+                existingRecipe.DeletetAt = DateTime.UtcNow;
+                existingRecipe.IsApproved = false;
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            return false;
+        }
     }
 }

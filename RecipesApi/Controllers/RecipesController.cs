@@ -49,6 +49,29 @@ namespace RecipesApi.Controllers
             return Ok(result);
         }
 
-        
+        [HttpPut("{id:Guid}")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> UpdateRecipeAsync(
+            [FromForm] UpdateRecipeDto request,
+            [FromForm] List<IFormFile>? images,
+            Guid id
+        )
+        {
+            if (await _recipeService.UpdateAsync(id, request, images))
+            {
+                return Ok();
+            }
+            return BadRequest();
+        }
+
+        [HttpDelete("{id:Guid}")]
+        public async Task<IActionResult> DeleteAsync(Guid id)
+        {
+            if (await _recipeService.DeleteAsync(id))
+            {
+                return Ok();
+            }
+            return BadRequest();
+        }
     }
 }

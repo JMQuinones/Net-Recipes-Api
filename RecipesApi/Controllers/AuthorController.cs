@@ -31,7 +31,7 @@ namespace RecipesApi.Controllers
         
         [HttpPost]
         [Consumes("multipart/form-data")]
-        public async Task<IActionResult> SaveRecipeAsync(
+        public async Task<IActionResult> SaveAuthorAsync(
             [FromForm] CreateAuthorDto request,
             [FromForm] IFormFile image
         )
@@ -46,7 +46,7 @@ namespace RecipesApi.Controllers
 
         [HttpPut("{id:Guid}")]
         [Consumes("multipart/form-data")]
-        public async Task<IActionResult> UpdateRecipeAsync(
+        public async Task<IActionResult> UpdateAuthorAsync(
             [FromForm] UpdateAuthorDto request,
             [FromForm] IFormFile? image,
             Guid id

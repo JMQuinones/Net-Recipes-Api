@@ -11,7 +11,7 @@ namespace RecipesApi.Services
         Task<RecipeResponse> CreateRecipeAsync(CreateRecipeDto recipe, List<IFormFile> images);
         Task<RecipeResponse?> GetByIdAsync(Guid id);
         Task<bool> ApproveRecipeAsync(Guid id);
-        Task<bool> UpdateAsync(Guid id, UpdateRecipeDto recipe, IFormFile? image);
+        Task<bool> UpdateAsync(Guid id, UpdateRecipeDto recipe, List<IFormFile>? images);
         Task<bool> DeleteAsync(Guid id);
     }
 }

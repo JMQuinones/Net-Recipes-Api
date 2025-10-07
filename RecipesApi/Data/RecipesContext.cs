@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using RecipesApi.Models.Entities;
+using System.Reflection.Metadata;
 using static System.Net.Mime.MediaTypeNames;
 
 namespace RecipesApi.Data
@@ -22,9 +23,16 @@ namespace RecipesApi.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity <Recipe> ()
+            modelBuilder.Entity<Recipe>()
+                .HasQueryFilter(r => r.DeletetAt == null)
                 .Property(b => b.IsApproved)
                 .HasDefaultValue(false);
+
+            modelBuilder.Entity<Author>()
+                .HasQueryFilter(a => a.DeletetAt == null);
+
+            modelBuilder.Entity<RecipeImage>()
+                .HasQueryFilter(a => a.DeletetAt == null);
         }
 
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

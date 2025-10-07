@@ -24,12 +24,17 @@ namespace RecipesApi.Utilities
         public static AuthorResponse MapAuthorToDto(Author a)
         {
             List<RecipeResponse> recipes = new List<RecipeResponse>();
-            foreach (var recipe in a.Recipes)
+            if (a.Recipes is not null)
             {
-                recipes.Add(MapRecipeToDto(recipe));
+                foreach (var recipe in a.Recipes)
+                {
+                    recipes.Add(MapRecipeToDto(recipe));
+                }
             }
+
             return new AuthorResponse
             {
+                Id = a.Id,
                 Name = a.Name,
                 About = a.About,
                 PhotoUrl = a.PhotoUrl,

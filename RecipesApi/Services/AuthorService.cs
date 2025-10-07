@@ -48,8 +48,9 @@ namespace RecipesApi.Services
                 PhotoUrl = filePath
             };
             _context.Authors.Add(newAuthor);
+            AuthorResponse res = Mappers.MapAuthorToDto(newAuthor);
             await _context.SaveChangesAsync();
-            return Mappers.MapAuthorToDto(newAuthor);
+            return res;
         }
 
         public async Task<bool> DeleteAsync(Guid id)
@@ -78,8 +79,8 @@ namespace RecipesApi.Services
                     var newImagePath = await _fileStorageService.SaveFileAsync(image, folder);
                     existingAuthor.PhotoUrl = newImagePath;
                 }
-                existingAuthor.Name = !author.Name.IsNullOrEmpty() ? author.Name : existingAuthor.Name;
-                existingAuthor.About = !author.About.IsNullOrEmpty() ? author.About : existingAuthor.Name;
+                existingAuthor.Name = !author.Name.IsNullOrEmpty() ? author.Name! : existingAuthor.Name;
+                existingAuthor.About = !author.About.IsNullOrEmpty() ? author.About! : existingAuthor.About;
                 await _context.SaveChangesAsync();
                 return true;
             }
