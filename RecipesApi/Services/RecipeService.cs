@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.IdentityModel.Tokens;
 using RecipesApi.Data;
 using RecipesApi.Models.Dtos;
@@ -13,16 +14,15 @@ namespace RecipesApi.Services
 {
     public class RecipeService : IRecipeService
     {
-        private const string UploadDirectory = "Recipes";
-        private readonly List<string> _allowedExtensions = [".jpg", ".jpeg", ".png"];
+        //private const string UploadDirectory = "Recipes";
+        // Todo create file validator
+        // private readonly List<string> _allowedExtensions = [".jpg", ".jpeg", ".png"];
         private readonly RecipesContext _context;
         private readonly IFileStorageService _fileStorageService;
-        private readonly IAuthorService _authorService;
         public RecipeService(RecipesContext context, IFileStorageService fileStorageService, IAuthorService authorService)
         {
             _context = context;
             _fileStorageService = fileStorageService;
-            _authorService = authorService;
         }
 
         public async Task<IEnumerable<RecipeResponse>> GetAllAsync()
@@ -47,6 +47,7 @@ namespace RecipesApi.Services
 
         public async Task<RecipeResponse> CreateRecipeAsync(CreateRecipeDto recipe, List<IFormFile> images)
         {
+            List<string> _allowedExtensions = [".jpg", ".jpeg", ".png"];
             if (images == null || images.Count == 0)
                 throw new BadHttpRequestException("At least one image is required");
 
@@ -54,40 +55,63 @@ namespace RecipesApi.Services
             if (author == null)
                 throw new BadHttpRequestException("Author not found");
 
-            Recipe newRecipe = new()
-            {
-                //Id = new Guid(),
-                Title = recipe.Title,
-                Description = recipe.Description,
-                Ingredients = recipe.Ingredients,
-                PrepTime = recipe.PrepTime,
-                Type = recipe.Type,
-                SkillLevel = recipe.SkillLevel,
-                AuthorId = recipe.AuthorId,
-                Author = author,
-                Servigs = recipe.Servigs,
-            };
-            _context.Recipes.Add(newRecipe);
 
-            //var uploadedFiles = new List<string>();
 
-            foreach (var image in images)
+            var uploadedFiles = new List<string>();
+
+            using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                if (_allowedExtensions.Contains(Path.GetExtension(image.FileName)))
+                Recipe newRecipe = new()
                 {
-                    var url = await _fileStorageService.SaveFileAsync(image, UploadDirectory);
-                    RecipeImage imageRecipe = new()
+                    Title = recipe.Title,
+                    Description = recipe.Description,
+                    Ingredients = recipe.Ingredients,
+                    PrepTime = recipe.PrepTime,
+                    Type = recipe.Type,
+                    SkillLevel = recipe.SkillLevel,
+                    AuthorId = recipe.AuthorId,
+                    Author = author,
+                    Servigs = recipe.Servigs,
+                };
+                _context.Recipes.Add(newRecipe);
+                await _context.SaveChangesAsync();
+
+                foreach (var image in images)
+                {
+                    if (_allowedExtensions.Contains(Path.GetExtension(image.FileName).ToLowerInvariant()))
                     {
-                        Url = url,
-                        RecipeId = newRecipe.Id
-                    };
-                    _context.RecipeImages.Add(imageRecipe);
-                    //uploadedFiles.Add(await _fileStorageService.SaveFileAsync(image, UploadDirectory));
+                        var url = await _fileStorageService.SaveFileAsync(image, newRecipe.Id.ToString(), "Recipes");
+                        uploadedFiles.Add(url);
+
+                        RecipeImage imageRecipe = new()
+                        {
+                            Url = url,
+                            RecipeId = newRecipe.Id
+                        };
+
+                        _context.RecipeImages.Add(imageRecipe);
+                        //uploadedFiles.Add(await _fileStorageService.SaveFileAsync(image, UploadDirectory));
+                    }
                 }
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return Mappers.MapRecipeToDto(newRecipe);
             }
-            RecipeResponse res = Mappers.MapRecipeToDto(newRecipe);
-            await _context.SaveChangesAsync();
-            return res;
+            catch (Exception e)
+            {
+                await transaction.RollbackAsync();
+
+                foreach (var url in uploadedFiles)
+                {
+
+                    await _fileStorageService.DeleteFileAsync(url);
+                }
+                throw new Exception("Failed to create recipe with images", e);
+            }
+
+
         }
 
         public async Task<bool> ApproveRecipeAsync(Guid id)
@@ -108,17 +132,16 @@ namespace RecipesApi.Services
 
             if (existingRecipe is null)
                 return false;
-            if (!images.IsNullOrEmpty() /*&& !existingRecipe.Images.IsNullOrEmpty()*/)
+            if (!images.IsNullOrEmpty())
             {
-                /* TODO Delete existing images
                 foreach (RecipeImage existingImage in existingRecipe.Images)
                 {
-                    _fileStorageService.DeleteFile(existingImage.Url!);
+                    await _fileStorageService.DeleteFileAsync(existingImage.Url!);
 
-                }*/
+                }
                 foreach (IFormFile newImage in images)
                 {
-                    var url = await _fileStorageService.SaveFileAsync(newImage, UploadDirectory);
+                    var url = await _fileStorageService.SaveFileAsync(newImage, id.ToString(), "Recipes");
                     RecipeImage imageRecipe = new()
                     {
                         Url = url,
@@ -146,7 +169,8 @@ namespace RecipesApi.Services
         public async Task<bool> DeleteAsync(Guid id)
         {
             Recipe? existingRecipe = await _context.Recipes.FindAsync(id);
-            if (existingRecipe is not null) { 
+            if (existingRecipe is not null)
+            {
                 existingRecipe.DeletetAt = DateTime.UtcNow;
                 existingRecipe.IsApproved = false;
                 await _context.SaveChangesAsync();

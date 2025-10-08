@@ -38,19 +38,35 @@ namespace RecipesApi.Services
         }
         public async Task<AuthorResponse> AddAsync(CreateAuthorDto author, IFormFile image)
         {
-            // TODO: Upload to cloud storage
-            var filePath = await _fileStorageService.SaveFileAsync(image, folder);
 
-            Author newAuthor = new()
+
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            string filePath = string.Empty;
+            try
             {
-                Name = author.Name,
-                About = author.About,
-                PhotoUrl = filePath
-            };
-            _context.Authors.Add(newAuthor);
-            AuthorResponse res = Mappers.MapAuthorToDto(newAuthor);
-            await _context.SaveChangesAsync();
-            return res;
+                Author newAuthor = new()
+                {
+                    Name = author.Name,
+                    About = author.About,
+                };
+                await _context.SaveChangesAsync();
+
+                // TODO: Upload to cloud storage
+                filePath = await _fileStorageService.SaveFileAsync(image, newAuthor.Id.ToString(), folder);
+                _context.Authors.Add(newAuthor);
+
+                newAuthor.PhotoUrl = filePath;
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return Mappers.MapAuthorToDto(newAuthor); ;
+            }
+            catch (Exception e)
+            {
+                await transaction.RollbackAsync();
+                await _fileStorageService.DeleteFileAsync(filePath);
+                
+                throw new Exception("Failed to create author with image", e);
+            }
         }
 
         public async Task<bool> DeleteAsync(Guid id)
@@ -74,9 +90,8 @@ namespace RecipesApi.Services
             {
                 if (image is not null)
                 {
-                    // TODO Delete previous image
-                    _fileStorageService.DeleteFile(existingAuthor.PhotoUrl);
-                    var newImagePath = await _fileStorageService.SaveFileAsync(image, folder);
+                    await _fileStorageService.DeleteFileAsync(existingAuthor.PhotoUrl!);
+                    var newImagePath = await _fileStorageService.SaveFileAsync(image, id.ToString(), folder);
                     existingAuthor.PhotoUrl = newImagePath;
                 }
                 existingAuthor.Name = !author.Name.IsNullOrEmpty() ? author.Name! : existingAuthor.Name;
