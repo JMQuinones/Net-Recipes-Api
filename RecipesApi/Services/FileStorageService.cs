@@ -24,13 +24,13 @@ namespace RecipesApi.Services
             return false;
         }
 
-        public async Task DeleteFileAsync(string url)
+        public async Task DeleteFileAsync(string? url)
         {
             try
             {
                 if (url.IsNullOrEmpty()) return;
                 var baseUrl = $"{_httpContextAccessor.HttpContext?.Request.Scheme}://{_httpContextAccessor.HttpContext?.Request.Host}";
-                var relativePath = url.Replace(baseUrl, "").TrimStart('/');
+                var relativePath = url!.Replace(baseUrl, "").TrimStart('/');
 
                 var fullPath = Path.Combine(_env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), relativePath);
                 if (File.Exists(fullPath))
@@ -44,7 +44,7 @@ namespace RecipesApi.Services
             }
         }
 
-        public async Task<string> SaveFileAsync(IFormFile file, string entityType, string entityId)
+        public async Task<string> SaveFileAsync(IFormFile file, string entityId, string entityType)
         {
             if (file == null || file.Length == 0)
                 throw new ArgumentException("File is empty", nameof(file));

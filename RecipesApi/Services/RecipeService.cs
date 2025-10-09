@@ -8,6 +8,7 @@ using RecipesApi.Models.Dtos;
 using RecipesApi.Models.Entities;
 using RecipesApi.Models.Response;
 using RecipesApi.Utilities;
+using static NuGet.Packaging.PackagingConstants;
 using static System.Net.Mime.MediaTypeNames;
 
 namespace RecipesApi.Services
@@ -124,46 +125,74 @@ namespace RecipesApi.Services
             return true;
         }
 
-        public async Task<bool> UpdateAsync(Guid id, UpdateRecipeDto recipe, List<IFormFile> images)
+        public async Task<bool> UpdateAsync(Guid id, UpdateRecipeDto recipe, List<IFormFile>? images)
         {
-            var existingRecipe = await _context.Recipes
-                .Include(r => r.Images)
-                .FirstOrDefaultAsync(x => x.Id == id);
 
-            if (existingRecipe is null)
-                return false;
-            if (!images.IsNullOrEmpty())
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            List<string> uploadedFiles = new List<string>();
+            try
             {
-                foreach (RecipeImage existingImage in existingRecipe.Images)
+                Recipe? existingRecipe = await _context.Recipes
+                 .Include(r => r.Images)
+                 .FirstOrDefaultAsync(x => x.Id == id);
+
+                if (recipe.AuthorId is not null)
                 {
-                    await _fileStorageService.DeleteFileAsync(existingImage.Url!);
+                    Author? existingAuthor = await _context.Authors.FindAsync(recipe.AuthorId) ??
+                        throw new BadHttpRequestException("Author not found");
 
                 }
-                foreach (IFormFile newImage in images)
+                if (existingRecipe is not null)
                 {
-                    var url = await _fileStorageService.SaveFileAsync(newImage, id.ToString(), "Recipes");
-                    RecipeImage imageRecipe = new()
+                    if (!images.IsNullOrEmpty())
                     {
-                        Url = url,
-                        RecipeId = id
-                    };
-                    _context.RecipeImages.Add(imageRecipe);
+                        foreach (RecipeImage existingImage in existingRecipe.Images)
+                        {
+                            await _fileStorageService.DeleteFileAsync(existingImage.Url!);
+
+                        }
+                        foreach (IFormFile newImage in images)
+                        {
+                            var url = await _fileStorageService.SaveFileAsync(newImage, id.ToString(), "Recipes");
+                            uploadedFiles.Add(url);
+
+                            RecipeImage imageRecipe = new()
+                            {
+                                Url = url,
+                                RecipeId = id
+                            };
+                            _context.RecipeImages.Add(imageRecipe);
+                        }
+
+                    }
+                    existingRecipe.Title = recipe.Title.IsNullOrEmpty() ? existingRecipe.Title : recipe.Title!;
+                    existingRecipe.Description = recipe.Description.IsNullOrEmpty() ? existingRecipe.Description : recipe.Description!;
+                    existingRecipe.Ingredients = recipe.Ingredients.IsNullOrEmpty() ? existingRecipe.Ingredients : recipe.Title!;
+                    existingRecipe.Servigs = recipe.Servigs is null ? existingRecipe.Servigs : recipe.Servigs!;
+                    existingRecipe.PrepTime = recipe.PrepTime.IsNullOrEmpty() ? existingRecipe.PrepTime : recipe.PrepTime!;
+                    existingRecipe.AuthorId = (Guid)(recipe.AuthorId is null ? existingRecipe.AuthorId : recipe.AuthorId!);
+                    existingRecipe.SkillLevel = (SkillLevel)(recipe.SkillLevel is null ? existingRecipe.SkillLevel : recipe.SkillLevel);
+                    existingRecipe.Type = (Models.Entities.Type)(recipe.Type is null ? existingRecipe.Type : recipe.Type!);
+
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+
+                    return true;
                 }
+                return false;
+
 
             }
-            existingRecipe.Title = recipe.Title.IsNullOrEmpty() ? existingRecipe.Title : recipe.Title!;
-            existingRecipe.Description = recipe.Description.IsNullOrEmpty() ? existingRecipe.Description : recipe.Description!;
-            existingRecipe.Ingredients = recipe.Ingredients.IsNullOrEmpty() ? existingRecipe.Ingredients : recipe.Title!;
-            existingRecipe.Servigs = recipe.Servigs is null ? existingRecipe.Servigs : recipe.Servigs!;
-            existingRecipe.PrepTime = recipe.PrepTime.IsNullOrEmpty() ? existingRecipe.PrepTime : recipe.PrepTime!;
-            existingRecipe.AuthorId = (Guid)(recipe.AuthorId is null ? existingRecipe.AuthorId : recipe.AuthorId!);
-            existingRecipe.SkillLevel = (SkillLevel)(recipe.SkillLevel is null ? existingRecipe.SkillLevel : recipe.SkillLevel);
-            existingRecipe.Type = (Models.Entities.Type)(recipe.Type is null ? existingRecipe.Type : recipe.Type!);
+            catch (Exception e)
+            {
+                await transaction.RollbackAsync();
+                foreach (var file in uploadedFiles)
+                {
+                    await _fileStorageService.DeleteFileAsync(file);
+                }
 
-            await _context.SaveChangesAsync();
-            return true;
-
-
+                throw new Exception("Failed to update recipe", e);
+            }
         }
 
         public async Task<bool> DeleteAsync(Guid id)

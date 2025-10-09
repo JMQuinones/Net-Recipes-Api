@@ -38,8 +38,6 @@ namespace RecipesApi.Services
         }
         public async Task<AuthorResponse> AddAsync(CreateAuthorDto author, IFormFile image)
         {
-
-
             using var transaction = await _context.Database.BeginTransactionAsync();
             string filePath = string.Empty;
             try
@@ -49,11 +47,12 @@ namespace RecipesApi.Services
                     Name = author.Name,
                     About = author.About,
                 };
-                await _context.SaveChangesAsync();
 
                 // TODO: Upload to cloud storage
-                filePath = await _fileStorageService.SaveFileAsync(image, newAuthor.Id.ToString(), folder);
                 _context.Authors.Add(newAuthor);
+                await _context.SaveChangesAsync();
+
+                filePath = await _fileStorageService.SaveFileAsync(image, newAuthor.Id.ToString(), folder);
 
                 newAuthor.PhotoUrl = filePath;
                 await _context.SaveChangesAsync();
@@ -84,22 +83,37 @@ namespace RecipesApi.Services
 
         public async Task<bool> UpdateAsync(Guid id, UpdateAuthorDto author, IFormFile? image)
         {
-            var existingAuthor = await _context.Authors.FindAsync(id);
 
-            if (existingAuthor is not null)
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            string filePath = string.Empty;
+            try
             {
-                if (image is not null)
+                var existingAuthor = await _context.Authors.FindAsync(id);
+
+                if (existingAuthor is not null)
                 {
-                    await _fileStorageService.DeleteFileAsync(existingAuthor.PhotoUrl!);
-                    var newImagePath = await _fileStorageService.SaveFileAsync(image, id.ToString(), folder);
-                    existingAuthor.PhotoUrl = newImagePath;
+                    if (image is not null)
+                    {
+                        await _fileStorageService.DeleteFileAsync(existingAuthor.PhotoUrl??"");
+                        filePath = await _fileStorageService.SaveFileAsync(image, id.ToString(), folder);
+                        existingAuthor.PhotoUrl = filePath;
+                    }
+                    existingAuthor.Name = !author.Name.IsNullOrEmpty() ? author.Name! : existingAuthor.Name;
+                    existingAuthor.About = !author.About.IsNullOrEmpty() ? author.About! : existingAuthor.About;
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                    return true;
                 }
-                existingAuthor.Name = !author.Name.IsNullOrEmpty() ? author.Name! : existingAuthor.Name;
-                existingAuthor.About = !author.About.IsNullOrEmpty() ? author.About! : existingAuthor.About;
-                await _context.SaveChangesAsync();
-                return true;
+                return false;
             }
-            return false;
+            catch (Exception e)
+            {
+                await transaction.RollbackAsync();
+                await _fileStorageService.DeleteFileAsync(filePath??"");
+                Console.WriteLine($"Failed to update author with image {e.Message}");
+                throw new Exception("Failed to update author with image", e);
+            }
+            
 
         }
     }
