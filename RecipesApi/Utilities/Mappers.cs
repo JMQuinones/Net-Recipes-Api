@@ -15,6 +15,7 @@ namespace RecipesApi.Utilities
                 Ingredients = r.Ingredients,
                 IsApproved = r.IsApproved,
                 PrepTime = r.PrepTime,
+                SkillLevel = r.SkillLevel.ToString() ?? "",
                 AuthorName = r.Author.Name,
                 AuthorId = r.Author.Id,
                 ImageUrls = r.Images?.Select(i => i.Url is null ? "" : i.Url).ToList() ?? new List<string>()

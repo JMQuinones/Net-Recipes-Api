@@ -28,8 +28,9 @@ namespace RecipesApi.Data
                 .Property(b => b.IsApproved)
                 .HasDefaultValue(false);
 
+            /* TODO: Handle author and "deletion"
             modelBuilder.Entity<Author>()
-                .HasQueryFilter(a => a.DeletetAt == null);
+                .HasQueryFilter(a => a.DeletetAt == null);*/
 
             modelBuilder.Entity<RecipeImage>()
                 .HasQueryFilter(a => a.DeletetAt == null);

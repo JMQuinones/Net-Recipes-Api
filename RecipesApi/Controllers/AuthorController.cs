@@ -18,10 +18,28 @@ namespace RecipesApi.Controllers
             _authorService = authorService;
         }
         [HttpGet]
-        public async Task<IEnumerable<AuthorResponse>> GetAllAsync()
+        public async Task<IEnumerable<AuthorResponse>> GetAllAsync([FromQuery] string? searchQuery)
         {
-            return await _authorService.GetAllAsync();
+            return await _authorService.GetAllAsync(searchQuery);
         }
+
+        [HttpGet("paged")]
+        public async Task<ActionResult<PagedResult<AuthorResponse>>> GetAll(
+        [FromQuery] string? searchQuery,
+        [FromQuery] string sortDirection = "asc",
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10)
+        {
+            if (pageNumber <= 0 || pageSize <= 0)
+                return BadRequest("Page number and size must be greater than 0.");
+
+            var result = await _authorService.GetAllPaginatedAsync(
+                searchQuery, sortDirection, pageNumber, pageSize);
+
+            return Ok(result);
+        }
+
+
         [HttpGet("{id:Guid}")]
         public async Task<IActionResult> GetByIdAsync(Guid id)
         {

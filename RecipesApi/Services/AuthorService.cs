@@ -22,12 +22,49 @@ namespace RecipesApi.Services
             _fileStorageService = fileStorageService;
         }
 
-        public async Task<IEnumerable<AuthorResponse>> GetAllAsync()
+        public async Task<IEnumerable<AuthorResponse>> GetAllAsync(string? searchQuery)
         {
-            return await _context.Authors
-                .Include(a => a.Recipes)
-                .Select(a => Mappers.MapAuthorToDto(a))
-                .ToListAsync();
+            IQueryable<Author> query = GetBaseQuery(searchQuery);
+            var recipes = await query.ToListAsync();
+            return recipes.Select(a => Mappers.MapAuthorToDto(a));
+        }
+
+        public async Task<PagedResult<AuthorResponse>> GetAllPaginatedAsync(string? searchQuery, string sortDirection = "asc", int pageNumber = 1, int pageSize = 10)
+        {
+            IQueryable<Author> query = GetBaseQuery(searchQuery);
+
+            query = sortDirection.ToLower() switch
+            {
+                ("desc") => query.OrderByDescending(a => a.Name),
+                _ => query.OrderBy(a => a.Name)
+            };
+
+            var pagedRecipes = await query.ToPagedResultAsync(pageNumber, pageSize);
+
+            var mapped = pagedRecipes.Items.Select(Mappers.MapAuthorToDto);
+
+            // ✅ Return full paged result with mapped data
+            return new PagedResult<AuthorResponse>
+            {
+                Items = mapped,
+                TotalCount = pagedRecipes.TotalCount,
+                PageNumber = pagedRecipes.PageNumber,
+                PageSize = pagedRecipes.PageSize
+            };
+        }
+
+        private IQueryable<Author> GetBaseQuery(string? searchQuery)
+        {
+            IQueryable<Author> query = _context.Authors
+                            .Include(a => a.Recipes)
+                            .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                searchQuery = searchQuery.ToLower();
+                query = query.Where(a => a.Name.ToLower().Contains(searchQuery));
+            }
+            return query;
         }
 
 
@@ -116,5 +153,7 @@ namespace RecipesApi.Services
             
 
         }
+
+        
     }
 }

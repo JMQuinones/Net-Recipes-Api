@@ -1,6 +1,4 @@
-﻿using Microsoft.AspNetCore.DataProtection.Repositories;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.IdentityModel.Tokens;
 using RecipesApi.Data;
@@ -8,8 +6,6 @@ using RecipesApi.Models.Dtos;
 using RecipesApi.Models.Entities;
 using RecipesApi.Models.Response;
 using RecipesApi.Utilities;
-using static NuGet.Packaging.PackagingConstants;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace RecipesApi.Services
 {
@@ -26,13 +22,84 @@ namespace RecipesApi.Services
             _fileStorageService = fileStorageService;
         }
 
-        public async Task<IEnumerable<RecipeResponse>> GetAllAsync()
+        public async Task<IEnumerable<RecipeResponse>> GetAllAsync(string? searchQuery)
         {
-            return await _context.Recipes
-                .Include(r => r.Author)
-                .Include(r => r.Images)
-                .Select(r => Mappers.MapRecipeToDto(r))
-                .ToListAsync();
+            /*IQueryable<Recipe> query = _context.Recipes
+               .Include(r => r.Author)
+               .Include(r => r.Images)
+               .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                searchQuery = searchQuery.ToLower();
+
+                query = query.Where(r =>
+                    r.Title.ToLower().Contains(searchQuery) ||
+                    r.Author.Name.ToLower().Contains(searchQuery) ||
+                    r.SkillLevel.ToString().ToLower().Contains(searchQuery));
+            }*/
+            IQueryable<Recipe> query = GetBaseQuery(searchQuery);
+            var recipes = await query.ToListAsync();
+            return recipes.Select(r => Mappers.MapRecipeToDto(r));
+        }
+
+        public async Task<PagedResult<RecipeResponse>> GetAllPaginatedAsync(
+            string? searchQuery,
+            string? sortBy = "title",
+            string sortDirection = "asc",
+            int pageNumber = 1,
+            int pageSize = 10
+        )
+        {
+            IQueryable<Recipe> query = GetBaseQuery(searchQuery);
+
+            query = (sortBy?.ToLower(), sortDirection.ToLower()) switch
+            {
+                ("title", "desc") => query.OrderByDescending(r => r.Title),
+                ("title", _) => query.OrderBy(r => r.Title),
+
+                ("preptime", "desc") => query.OrderByDescending(r => r.PrepTime),
+                ("preptime", _) => query.OrderBy(r => r.PrepTime),
+
+                ("skilllevel", "desc") => query.OrderByDescending(r => r.SkillLevel),
+                ("skilllevel", _) => query.OrderBy(r => r.SkillLevel),
+
+                ("author", "desc") => query.OrderByDescending(r => r.Author.Name),
+                ("author", _) => query.OrderBy(r => r.Author.Name),
+
+                _ => query.OrderBy(r => r.Title)
+            };
+
+            var pagedRecipes = await query.ToPagedResultAsync(pageNumber, pageSize);
+
+            var mapped = pagedRecipes.Items.Select(Mappers.MapRecipeToDto);
+
+            return new PagedResult<RecipeResponse>
+            {
+                Items = mapped,
+                TotalCount = pagedRecipes.TotalCount,
+                PageNumber = pagedRecipes.PageNumber,
+                PageSize = pagedRecipes.PageSize
+            };
+        }
+
+        private IQueryable<Recipe> GetBaseQuery(string? searchQuery)
+        {
+            IQueryable<Recipe> query = _context.Recipes
+                           .Include(r => r.Author)
+                           .Include(r => r.Images)
+                           .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                searchQuery = searchQuery.ToLower();
+
+                query = query.Where(r =>
+                    r.Title.ToLower().Contains(searchQuery) ||
+                    r.Author.Name.ToLower().Contains(searchQuery) ||
+                    r.SkillLevel.ToString().ToLower().Contains(searchQuery));
+            }
+            return query;
         }
 
 
